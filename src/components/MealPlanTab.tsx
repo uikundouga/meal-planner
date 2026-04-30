@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Ingredient, MealHistory, MealIngredient, MealPlan, Meal } from '../types';
-import { suggestMeals } from '../services/claudeApi';
+import { suggestWeeklyMeals } from '../services/claudeApi';
 
 interface Props {
   inventory: Ingredient[];
@@ -56,7 +56,8 @@ export function MealPlanTab({
   onConfirmPlan,
   onDeletePlan,
 }: Props) {
-  const [targetDate, setTargetDate] = useState(new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
+  const [days, setDays] = useState(7);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -68,23 +69,24 @@ export function MealPlanTab({
     setLoading(true);
     setError('');
     try {
-      const suggestion = await suggestMeals(apiKey, inventory, history, targetDate);
+      const suggestion = await suggestWeeklyMeals(apiKey, inventory, history, startDate, days);
 
-      const allIngredients: MealIngredient[] = [
-        ...suggestion.breakfast.ingredients,
-        ...suggestion.lunch.ingredients,
-        ...suggestion.dinner.ingredients,
-      ];
-      const missing = getMissingIngredients(allIngredients);
-
-      onAddPlan({
-        date: targetDate,
-        breakfast: suggestion.breakfast,
-        lunch: suggestion.lunch,
-        dinner: suggestion.dinner,
-        status: 'proposed',
-        missingIngredients: missing,
-      });
+      for (const day of suggestion.days) {
+        const allIngredients: MealIngredient[] = [
+          ...day.breakfast.ingredients,
+          ...day.lunch.ingredients,
+          ...day.dinner.ingredients,
+        ];
+        const missing = getMissingIngredients(allIngredients);
+        onAddPlan({
+          date: day.date,
+          breakfast: day.breakfast,
+          lunch: day.lunch,
+          dinner: day.dinner,
+          status: 'proposed',
+          missingIngredients: missing,
+        });
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : '献立の生成に失敗しました');
     } finally {
@@ -92,7 +94,7 @@ export function MealPlanTab({
     }
   };
 
-  const sortedPlans = [...mealPlans].sort((a, b) => b.date.localeCompare(a.date));
+  const sortedPlans = [...mealPlans].sort((a, b) => a.date.localeCompare(b.date));
 
   return (
     <div className="tab-content">
@@ -101,13 +103,23 @@ export function MealPlanTab({
       </div>
 
       <div className="suggest-form">
-        <div className="form-row">
-          <label>献立の日付</label>
-          <input
-            type="date"
-            value={targetDate}
-            onChange={(e) => setTargetDate(e.target.value)}
-          />
+        <div className="form-row two-col">
+          <div>
+            <label>開始日</label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </div>
+          <div>
+            <label>日数</label>
+            <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              <option value={1}>1日</option>
+              <option value={3}>3日</option>
+              <option value={7}>1週間</option>
+            </select>
+          </div>
         </div>
         <button
           className="btn-primary full-width suggest-btn"
@@ -117,7 +129,7 @@ export function MealPlanTab({
           {loading ? (
             <span className="loading-dots">AIが献立を考えています<span>.</span><span>.</span><span>.</span></span>
           ) : (
-            '🍳 献立を提案してもらう'
+            `🍳 ${days}日分の献立を提案してもらう`
           )}
         </button>
         {error && <div className="error-msg">{error}</div>}
@@ -126,7 +138,7 @@ export function MealPlanTab({
       {sortedPlans.length === 0 ? (
         <div className="empty-state">
           <p>献立がまだありません</p>
-          <p className="sub">日付を選んでAIに献立を提案してもらいましょう</p>
+          <p className="sub">日数を選んでAIに献立を提案してもらいましょう</p>
         </div>
       ) : (
         <div className="plan-list">
@@ -147,7 +159,7 @@ export function MealPlanTab({
 
               {plan.missingIngredients.length > 0 && (
                 <div className="missing-info">
-                  <strong>⚠️ 不足食材（買い物リストに追加されます）</strong>
+                  <strong>⚠️ 不足食材（決定時に買い物リストへ追加）</strong>
                   <ul>
                     {plan.missingIngredients.map((m, i) => (
                       <li key={i}>{m.name} {m.quantity}{m.unit}</li>
@@ -162,13 +174,13 @@ export function MealPlanTab({
                     className="btn-primary"
                     onClick={() => onConfirmPlan(plan.id)}
                   >
-                    この献立に決定する
+                    採用する
                   </button>
                   <button
                     className="btn-secondary"
                     onClick={() => onDeletePlan(plan.id)}
                   >
-                    削除
+                    不採用
                   </button>
                 </div>
               )}

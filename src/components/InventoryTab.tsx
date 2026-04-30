@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { Ingredient } from '../types';
+import { suggestIngredients, detectCategory, detectUnit } from '../utils/ingredientPresets';
 
 type Category = Ingredient['category'];
 
@@ -23,6 +24,8 @@ const CATEGORY_COLORS: Record<Category, string> = {
   others: '#607d8b',
 };
 
+const UNITS = ['g', 'kg', 'ml', 'L', '個', '本', '枚', '袋', 'パック', '缶', '束', '合', '玉', '株', '丁', '切れ', '尾', '杯', '枚', '大さじ', '小さじ'];
+
 interface Props {
   ingredients: Ingredient[];
   onAdd: (item: Omit<Ingredient, 'id' | 'updatedAt'>) => void;
@@ -39,9 +42,55 @@ export function InventoryTab({ ingredients, onAdd, onUpdate, onRemove }: Props) 
     category: 'vegetables' as Category,
     expiryDate: '',
   });
+  const [suggestions, setSuggestions] = useState<ReturnType<typeof suggestIngredients>>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editQty, setEditQty] = useState('');
   const [filterCat, setFilterCat] = useState<Category | 'all'>('all');
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const suggestRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (suggestRef.current && !suggestRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const handleNameChange = (value: string) => {
+    setForm((f) => ({ ...f, name: value }));
+    const existingNames = ingredients.map((i) => i.name);
+    const results = suggestIngredients(value, existingNames);
+    setSuggestions(results);
+    setShowSuggestions(results.length > 0 && value.length > 0);
+  };
+
+  const handleSelectSuggestion = (preset: ReturnType<typeof suggestIngredients>[0]) => {
+    setForm((f) => ({
+      ...f,
+      name: preset.name,
+      unit: preset.unit,
+      category: preset.category,
+    }));
+    setShowSuggestions(false);
+    // 数量入力欄にフォーカス
+    setTimeout(() => {
+      const el = document.getElementById('qty-input');
+      el?.focus();
+    }, 50);
+  };
+
+  const handleNameBlur = (name: string) => {
+    // サジェストで選ばなかった場合も自動判定
+    setForm((f) => ({
+      ...f,
+      category: detectCategory(name),
+      unit: f.unit === 'g' ? detectUnit(name) : f.unit,
+    }));
+  };
 
   const handleAdd = () => {
     if (!form.name.trim() || !form.quantity) return;
@@ -54,6 +103,7 @@ export function InventoryTab({ ingredients, onAdd, onUpdate, onRemove }: Props) 
     });
     setForm({ name: '', quantity: '', unit: 'g', category: 'vegetables', expiryDate: '' });
     setShowForm(false);
+    setSuggestions([]);
   };
 
   const handleEditQty = (id: string, qty: number) => {
@@ -68,49 +118,93 @@ export function InventoryTab({ ingredients, onAdd, onUpdate, onRemove }: Props) 
     <div className="tab-content">
       <div className="tab-header">
         <h2>食材在庫</h2>
-        <button className="btn-primary" onClick={() => setShowForm(!showForm)}>
+        <button className="btn-primary" onClick={() => { setShowForm(!showForm); setSuggestions([]); }}>
           {showForm ? '✕ 閉じる' : '＋ 追加'}
         </button>
       </div>
 
       {showForm && (
         <div className="form-card">
-          <div className="form-row">
+          {/* 食材名 + サジェスト */}
+          <div className="form-row" style={{ position: 'relative' }} ref={suggestRef}>
             <label>食材名</label>
             <input
+              ref={nameInputRef}
               type="text"
               placeholder="例: 鶏むね肉"
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={(e) => handleNameChange(e.target.value)}
+              onBlur={(e) => handleNameBlur(e.target.value)}
+              onFocus={() => {
+                if (suggestions.length > 0) setShowSuggestions(true);
+              }}
+              autoComplete="off"
             />
+            {showSuggestions && (
+              <ul className="suggest-list">
+                {suggestions.map((s) => (
+                  <li
+                    key={s.name}
+                    onMouseDown={() => handleSelectSuggestion(s)}
+                  >
+                    <span
+                      className="suggest-dot"
+                      style={{ backgroundColor: CATEGORY_COLORS[s.category] }}
+                    />
+                    <span className="suggest-name">{s.name}</span>
+                    <span className="suggest-unit">{s.unit}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
+
+          {/* 数量 + 単位 */}
           <div className="form-row two-col">
             <div>
               <label>数量</label>
               <input
+                id="qty-input"
                 type="number"
                 placeholder="0"
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: e.target.value })}
                 min="0"
                 step="any"
+                inputMode="decimal"
               />
             </div>
             <div>
               <label>単位</label>
               <select value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>
-                {['g', 'kg', 'ml', 'L', '個', '本', '枚', '袋', 'パック', '缶', '束', '合', '大さじ', '小さじ'].map((u) => (
+                {UNITS.map((u) => (
                   <option key={u} value={u}>{u}</option>
                 ))}
               </select>
             </div>
           </div>
+
+          {/* カテゴリ（自動判定済みを表示・変更も可能） */}
           <div className="form-row">
-            <label>カテゴリ</label>
-            <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as Category })}>
-              {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
+            <label>
+              カテゴリ
+              <span className="auto-label">自動判定</span>
+            </label>
+            <div className="category-select-row">
+              {CATEGORIES.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  className={`cat-pill ${form.category === c.value ? 'active' : ''}`}
+                  style={form.category === c.value ? { backgroundColor: CATEGORY_COLORS[c.value], borderColor: CATEGORY_COLORS[c.value] } : {}}
+                  onClick={() => setForm({ ...form, category: c.value })}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
           </div>
+
           <div className="form-row">
             <label>賞味期限（任意）</label>
             <input
@@ -123,6 +217,7 @@ export function InventoryTab({ ingredients, onAdd, onUpdate, onRemove }: Props) 
         </div>
       )}
 
+      {/* フィルター */}
       <div className="filter-chips">
         <button
           className={`chip ${filterCat === 'all' ? 'active' : ''}`}
@@ -134,7 +229,7 @@ export function InventoryTab({ ingredients, onAdd, onUpdate, onRemove }: Props) 
           <button
             key={c.value}
             className={`chip ${filterCat === c.value ? 'active' : ''}`}
-            style={filterCat === c.value ? { backgroundColor: CATEGORY_COLORS[c.value] } : {}}
+            style={filterCat === c.value ? { backgroundColor: CATEGORY_COLORS[c.value], borderColor: CATEGORY_COLORS[c.value] } : {}}
             onClick={() => setFilterCat(c.value)}
           >
             {c.label}
@@ -142,9 +237,7 @@ export function InventoryTab({ ingredients, onAdd, onUpdate, onRemove }: Props) 
         ))}
       </div>
 
-      <div className="ingredient-count">
-        {sorted.length}件の食材
-      </div>
+      <div className="ingredient-count">{sorted.length}件の食材</div>
 
       {sorted.length === 0 ? (
         <div className="empty-state">
@@ -174,6 +267,7 @@ export function InventoryTab({ ingredients, onAdd, onUpdate, onRemove }: Props) 
                       onChange={(e) => setEditQty(e.target.value)}
                       min="0"
                       step="any"
+                      inputMode="decimal"
                       autoFocus
                     />
                     <span>{ing.unit}</span>

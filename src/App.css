@@ -283,6 +283,92 @@ body {
   margin-bottom: 8px;
 }
 
+/* ===== サジェスト ===== */
+.suggest-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  z-index: 300;
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-top: 4px;
+}
+
+.suggest-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid #f5f5f5;
+  transition: background 0.15s;
+}
+
+.suggest-list li:last-child {
+  border-bottom: none;
+}
+
+.suggest-list li:hover,
+.suggest-list li:active {
+  background: #fff3e0;
+}
+
+.suggest-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.suggest-name {
+  flex: 1;
+  font-size: 15px;
+}
+
+.suggest-unit {
+  font-size: 12px;
+  color: #aaa;
+}
+
+/* ===== カテゴリ選択ピル ===== */
+.auto-label {
+  font-size: 10px;
+  background: #e8f5e9;
+  color: #388e3c;
+  padding: 1px 6px;
+  border-radius: 8px;
+  margin-left: 6px;
+  font-weight: 600;
+}
+
+.category-select-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.cat-pill {
+  padding: 5px 10px;
+  border-radius: 16px;
+  font-size: 12px;
+  border: 1px solid #ddd;
+  background: #fff;
+  color: #555;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.cat-pill.active {
+  color: #fff;
+}
+
 /* ===== 食材リスト ===== */
 .ingredient-list {
   list-style: none;
