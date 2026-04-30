@@ -101,18 +101,93 @@ export const INGREDIENT_PRESETS: IngredientPreset[] = [
   { name: 'だしの素', unit: 'g', category: 'seasonings' },
 ];
 
+// ひらがな読み → 食材名に含まれる文字列のマッピング
+const READING_MAP: [string, string][] = [
+  ['とり', '鶏'], ['にわとり', '鶏'], ['ちきん', '鶏'],
+  ['ぶた', '豚'], ['ぽーく', '豚'],
+  ['ぎゅう', '牛'], ['びーふ', '牛'],
+  ['たまご', '卵'], ['えっぐ', '卵'],
+  ['たまねぎ', '玉ねぎ'], ['おにおん', '玉ねぎ'],
+  ['にんじん', 'にんじん'],
+  ['じゃがいも', 'じゃがいも'], ['じゃが', 'じゃがいも'],
+  ['だいこん', '大根'],
+  ['はくさい', '白菜'],
+  ['ほうれんそう', 'ほうれん草'],
+  ['こまつな', '小松菜'],
+  ['ちんげんさい', 'チンゲン菜'],
+  ['みずな', '水菜'],
+  ['かぼちゃ', 'かぼちゃ'],
+  ['なす', 'なす'],
+  ['きゅうり', 'きゅうり'],
+  ['ぴーまん', 'ピーマン'],
+  ['ぱぷりか', 'パプリカ'],
+  ['ぶろっこりー', 'ブロッコリー'],
+  ['あすぱら', 'アスパラ'],
+  ['ずっきーに', 'ズッキーニ'],
+  ['ごぼう', 'ごぼう'],
+  ['れんこん', 'れんこん'],
+  ['しょうが', '生姜'], ['じんじゃー', '生姜'],
+  ['にんにく', 'にんにく'], ['がーりっく', 'にんにく'],
+  ['ながねぎ', '長ねぎ'], ['ねぎ', 'ねぎ'],
+  ['しいたけ', 'しいたけ'], ['えのき', 'えのき'], ['しめじ', 'しめじ'],
+  ['もやし', 'もやし'],
+  ['さけ', '鮭'], ['さーもん', '鮭'],
+  ['さば', 'サバ'],
+  ['まぐろ', 'マグロ'],
+  ['えび', 'えび'], ['しゅりんぷ', 'えび'],
+  ['いか', 'いか'],
+  ['あさり', 'あさり'],
+  ['つな', 'ツナ'],
+  ['とうふ', '豆腐'],
+  ['なっとう', '納豆'],
+  ['ぎゅうにゅう', '牛乳'], ['みるく', '牛乳'],
+  ['ばたー', 'バター'],
+  ['ちーず', 'チーズ'],
+  ['よーぐると', 'ヨーグルト'],
+  ['こめ', '米'], ['ごはん', '米'],
+  ['ぱすた', 'パスタ'],
+  ['うどん', 'うどん'],
+  ['そば', 'そば'],
+  ['らーめん', 'ラーメン'],
+  ['しょくぱん', '食パン'], ['ぱん', 'パン'],
+  ['しょうゆ', '醤油'],
+  ['みりん', 'みりん'],
+  ['みそ', '味噌'],
+  ['さとう', '砂糖'],
+  ['しお', '塩'],
+  ['す', '酢'],
+  ['ごまあぶら', 'ごま油'],
+  ['おりーぶおいる', 'オリーブオイル'],
+  ['まよねーず', 'マヨネーズ'], ['まよ', 'マヨネーズ'],
+  ['けちゃっぷ', 'ケチャップ'],
+  ['めんつゆ', 'めんつゆ'],
+  ['ぽんず', 'ポン酢'],
+  ['べーこん', 'ベーコン'],
+  ['うぃんなー', 'ウインナー'], ['ういんなー', 'ウインナー'],
+];
+
+function expandInput(input: string): string[] {
+  const targets = [input];
+  for (const [kana, kanji] of READING_MAP) {
+    if (kana.startsWith(input) || kana.includes(input)) {
+      targets.push(kanji);
+    }
+  }
+  return [...new Set(targets)];
+}
+
 export function suggestIngredients(input: string, existing: string[]): IngredientPreset[] {
   if (!input.trim()) return [];
   const lower = input.toLowerCase();
+  const expanded = expandInput(lower);
   const presetNames = new Set(INGREDIENT_PRESETS.map((p) => p.name));
 
-  // 既存の在庫からもサジェスト（プリセットにないもの）
   const existingPresets: IngredientPreset[] = existing
-    .filter((name) => !presetNames.has(name) && name.includes(input))
+    .filter((name) => !presetNames.has(name) && expanded.some((t) => name.includes(t)))
     .map((name) => ({ name, unit: 'g', category: 'others' as Category }));
 
   const presets = INGREDIENT_PRESETS.filter((p) =>
-    p.name.includes(input) || p.name.toLowerCase().includes(lower)
+    expanded.some((t) => p.name.includes(t) || p.name.toLowerCase().includes(t))
   );
 
   return [...presets, ...existingPresets].slice(0, 8);
