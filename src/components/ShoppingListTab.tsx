@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ShoppingItem } from '../types';
+import { UNITS } from '../utils/units';
 
 interface Props {
   items: ShoppingItem[];
@@ -65,7 +66,7 @@ export function ShoppingListTab({ items, onToggle, onRemove, onAdd, onClearCheck
             <div>
               <label>単位</label>
               <select value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>
-                {['g', 'kg', 'ml', 'L', '個', '本', '枚', '袋', 'パック', '缶', '束', '合'].map((u) => (
+                {UNITS.map((u) => (
                   <option key={u} value={u}>{u}</option>
                 ))}
               </select>

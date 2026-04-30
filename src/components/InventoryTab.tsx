@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import type { Ingredient } from '../types';
 import { suggestIngredients, detectCategory, detectUnit } from '../utils/ingredientPresets';
+import { UNITS } from '../utils/units';
 
 type Category = Ingredient['category'];
 
@@ -24,7 +25,6 @@ const CATEGORY_COLORS: Record<Category, string> = {
   others: '#607d8b',
 };
 
-const UNITS = ['g', 'kg', 'ml', 'L', '個', '本', '枚', '袋', 'パック', '缶', '束', '合', '玉', '株', '丁', '切れ', '尾', '杯', '枚', '大さじ', '小さじ'];
 
 interface Props {
   ingredients: Ingredient[];
@@ -131,7 +131,7 @@ export function InventoryTab({ ingredients, onAdd, onUpdate, onRemove }: Props) 
             <input
               ref={nameInputRef}
               type="text"
-              placeholder="例: 鶏むね肉"
+              placeholder="例: 鶏むね肉（自由入力OK）"
               value={form.name}
               onChange={(e) => handleNameChange(e.target.value)}
               onBlur={(e) => handleNameBlur(e.target.value)}

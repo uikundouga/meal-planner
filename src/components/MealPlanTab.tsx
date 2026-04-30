@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Ingredient, MealHistory, MealIngredient, MealPlan, Meal } from '../types';
 import { suggestWeeklyMeals } from '../services/claudeApi';
+import { suggestMealsLocally } from '../utils/localMealSuggester';
 
 interface Props {
   inventory: Ingredient[];
@@ -61,6 +62,31 @@ export function MealPlanTab({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const applyPlans = (suggestion: Awaited<ReturnType<typeof suggestWeeklyMeals>>) => {
+    for (const day of suggestion.days) {
+      const allIngredients: MealIngredient[] = [
+        ...day.breakfast.ingredients,
+        ...day.lunch.ingredients,
+        ...day.dinner.ingredients,
+      ];
+      const missing = getMissingIngredients(allIngredients);
+      onAddPlan({
+        date: day.date,
+        breakfast: day.breakfast,
+        lunch: day.lunch,
+        dinner: day.dinner,
+        status: 'proposed',
+        missingIngredients: missing,
+      });
+    }
+  };
+
+  const handleLocalSuggest = () => {
+    setError('');
+    const suggestion = suggestMealsLocally(inventory, days, startDate);
+    applyPlans(suggestion);
+  };
+
   const handleSuggest = async () => {
     if (!apiKey) {
       setError('設定タブでAnthropicのAPIキーを設定してください');
@@ -70,23 +96,7 @@ export function MealPlanTab({
     setError('');
     try {
       const suggestion = await suggestWeeklyMeals(apiKey, inventory, history, startDate, days);
-
-      for (const day of suggestion.days) {
-        const allIngredients: MealIngredient[] = [
-          ...day.breakfast.ingredients,
-          ...day.lunch.ingredients,
-          ...day.dinner.ingredients,
-        ];
-        const missing = getMissingIngredients(allIngredients);
-        onAddPlan({
-          date: day.date,
-          breakfast: day.breakfast,
-          lunch: day.lunch,
-          dinner: day.dinner,
-          status: 'proposed',
-          missingIngredients: missing,
-        });
-      }
+      applyPlans(suggestion);
     } catch (e) {
       setError(e instanceof Error ? e.message : '献立の生成に失敗しました');
     } finally {
@@ -129,8 +139,15 @@ export function MealPlanTab({
           {loading ? (
             <span className="loading-dots">AIが献立を考えています<span>.</span><span>.</span><span>.</span></span>
           ) : (
-            `🍳 ${days}日分の献立を提案してもらう`
+            `✨ AI提案（${days}日分）`
           )}
+        </button>
+        <button
+          className="btn-secondary full-width"
+          onClick={handleLocalSuggest}
+          disabled={loading}
+        >
+          📦 在庫から自動提案（APIキー不要）
         </button>
         {error && <div className="error-msg">{error}</div>}
       </div>
